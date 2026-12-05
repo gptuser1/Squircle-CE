@@ -77,24 +77,18 @@ jobs:
           "$SDKMANAGER" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
           echo "sdk.dir=$ANDROID_HOME" > local.properties
 
+      # Signing material is committed under keystore/ (see release-apk.yml)
       - name: Configure signing
-        env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_FILE }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          set -euo pipefail
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "::error::Missing secrets.KEYSTORE_FILE, cannot build a Release variant"
-            exit 1
-          fi
-          echo "$KEYSTORE_B64" | base64 -d > app/keystore.jks
+          set -a
+          . keystore/keystore.properties
+          set +a
+
           {
-            echo "KEYSTORE_PATH=keystore.jks"
-            echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "KEY_ALIAS=$KEY_ALIAS"
-            echo "KEY_PASSWORD=$KEY_PASSWORD"
+            echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/$storeFile"
+            echo "KEYSTORE_PASSWORD=$storePassword"
+            echo "KEY_ALIAS=$keyAlias"
+            echo "KEY_PASSWORD=$keyPassword"
           } >> local.properties
 
       - name: Build
