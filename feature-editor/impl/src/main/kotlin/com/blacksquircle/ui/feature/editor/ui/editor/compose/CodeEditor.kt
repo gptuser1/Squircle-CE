@@ -84,7 +84,7 @@ internal fun CodeEditor(
                 }
             }
             colorScheme = SquircleScheme.create()
-            onEdgeSwipe = { direction -> edgeSwipeCallback.value(direction) }
+            this.onEdgeSwipe = { direction -> edgeSwipeCallback.value(direction) }
         }
     }
     AndroidView(
