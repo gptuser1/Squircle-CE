@@ -63,6 +63,7 @@ import com.blacksquircle.ui.feature.editor.domain.model.DocumentModel
 import com.blacksquircle.ui.feature.editor.internal.EditorComponent
 import com.blacksquircle.ui.feature.editor.ui.editor.compose.CodeEditor
 import com.blacksquircle.ui.feature.editor.ui.editor.compose.DocumentTabLayout
+import com.blacksquircle.ui.feature.editor.ui.editor.view.SwipeDirection
 import com.blacksquircle.ui.feature.editor.ui.editor.compose.EditorToolbar
 import com.blacksquircle.ui.feature.editor.ui.editor.compose.ErrorStatus
 import com.blacksquircle.ui.feature.editor.ui.editor.compose.ExtendedKeyboard
@@ -147,6 +148,18 @@ internal fun EditorScreen(
         onTerminalClicked = viewModel::onTerminalClicked,
         onSettingsClicked = viewModel::onSettingsClicked,
         onDocumentClicked = viewModel::onDocumentClicked,
+        onEdgeSwipe = { direction ->
+            when (direction) {
+                SwipeDirection.OPEN_DRAWER -> onDrawerClicked()
+                SwipeDirection.NEXT_DOCUMENT -> {
+                    val docs = viewState.documents
+                    val next = viewState.selectedDocument + 1
+                    if (next in docs.indices) {
+                        onDocumentClicked(docs[next].document)
+                    }
+                }
+            }
+        },
         onDocumentMoved = viewModel::onDocumentMoved,
         onCloseClicked = viewModel::onCloseClicked,
         onCloseOthersClicked = viewModel::onCloseOthersClicked,
@@ -305,6 +318,7 @@ private fun EditorScreen(
     onErrorActionClicked: (ErrorAction) -> Unit = {},
     onExtraKeyClicked: (Char) -> Unit = {},
     onExtraOptionsClicked: () -> Unit = {},
+    onEdgeSwipe: (SwipeDirection) -> Unit = {},
 ) {
     ScaffoldSuite(
         topBar = {
@@ -354,7 +368,11 @@ private fun EditorScreen(
             }
         },
         drawerState = drawerState,
-        drawerGesturesEnabled = drawerState.isOpen,
+        // With no editor present there is nothing to steal horizontal drags, so let the
+        // drawer use its own gesture. Otherwise the editor owns horizontal swipes and
+        // reports edge swipes via onEdgeSwipe instead.
+        drawerGesturesEnabled = drawerState.isOpen ||
+            viewState.isEmpty || viewState.isError || viewState.isLoading,
         drawerContent = {
             if (LocalInspectionMode.current) {
                 return@ScaffoldSuite
@@ -415,6 +433,7 @@ private fun EditorScreen(
                         controller = editorController,
                         onContentChanged = onContentChanged,
                         onShortcutPressed = onShortcutPressed,
+                        onEdgeSwipe = onEdgeSwipe,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
