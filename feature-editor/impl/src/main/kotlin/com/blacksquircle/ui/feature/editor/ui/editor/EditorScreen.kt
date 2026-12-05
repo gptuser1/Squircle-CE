@@ -151,17 +151,26 @@ internal fun EditorScreen(
         onSettingsClicked = viewModel::onSettingsClicked,
         onDocumentClicked = viewModel::onDocumentClicked,
         onEdgeSwipe = { direction ->
+            val docs = viewState.documents
+            val current = viewState.selectedDocument
             when (direction) {
-                SwipeDirection.OPEN_DRAWER -> scope.launch {
-                    if (drawerState.isOpen) {
-                        drawerState.close()
+                SwipeDirection.PREV_DOCUMENT -> {
+                    val prev = current - 1
+                    if (prev in docs.indices) {
+                        viewModel.onDocumentClicked(docs[prev].document)
                     } else {
-                        drawerState.open()
+                        // No earlier file: the head node is the drawer
+                        scope.launch {
+                            if (drawerState.isOpen) {
+                                drawerState.close()
+                            } else {
+                                drawerState.open()
+                            }
+                        }
                     }
                 }
                 SwipeDirection.NEXT_DOCUMENT -> {
-                    val docs = viewState.documents
-                    val next = viewState.selectedDocument + 1
+                    val next = current + 1
                     if (next in docs.indices) {
                         viewModel.onDocumentClicked(docs[next].document)
                     }

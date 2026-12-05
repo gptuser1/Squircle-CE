@@ -27,8 +27,8 @@ import io.github.rosemoe.sora.R as SoraR
 import io.github.rosemoe.sora.widget.CodeEditor as SoraEditor
 import kotlin.math.abs
 
-/** Direction reported by [CodeEditor] when a horizontal swipe starts at a scroll boundary. */
-enum class SwipeDirection { OPEN_DRAWER, NEXT_DOCUMENT }
+/** Horizontal navigation in the document chain, whose head node is the file drawer. */
+enum class SwipeDirection { PREV_DOCUMENT, NEXT_DOCUMENT }
 
 /**
  * Changes:
@@ -96,11 +96,15 @@ internal class CodeEditor @JvmOverloads constructor(
     /**
      * Horizontal swipe arbitration at the editor boundary.
      *
+     * The document chain is [drawer(head)] -> file[0] -> file[1] -> ... , so a right swipe
+     * navigates to the previous node and a left swipe to the next. The drawer is reached by
+     * swiping right from the first file.
+     *
      * The editor consumes horizontal drags itself to scroll long code lines. We only observe
-     * (never consume) and report edge swipes so the host can open the drawer / switch document:
-     * - Swipe right starting in the gutter (line-number area): always open drawer.
-     * - Swipe right in content when scrolled fully left: open drawer.
-     * - Swipe left in content when scrolled fully right (no more code): switch document.
+     * (never consume) and report edge swipes:
+     * - Swipe right starting in the gutter: previous node (drawer when no earlier file).
+     * - Swipe right in content when scrolled fully left: previous node.
+     * - Swipe left in content when scrolled fully right: next node.
      * Otherwise the gesture is left untouched for the editor's own horizontal scrolling.
      */
     var onEdgeSwipe: ((SwipeDirection) -> Unit)? = null
@@ -127,7 +131,7 @@ internal class CodeEditor @JvmOverloads constructor(
                         val atRightEdge = scroller.currX >= scrollMaxX
                         when {
                             dx > 0 && (downX <= gutterWidth || atLeftEdge) ->
-                                onEdgeSwipe?.invoke(SwipeDirection.OPEN_DRAWER)
+                                onEdgeSwipe?.invoke(SwipeDirection.PREV_DOCUMENT)
                             dx < 0 && atRightEdge ->
                                 onEdgeSwipe?.invoke(SwipeDirection.NEXT_DOCUMENT)
                         }
@@ -160,6 +164,6 @@ internal class CodeEditor @JvmOverloads constructor(
         private const val DIVIDER_MARGIN_LEFT = 2
         private const val DIVIDER_MARGIN_RIGHT = 4
         private const val CURSOR_WIDTH = 2
-        private const val SWIPE_SLOP_DP = 16
+        private const val SWIPE_SLOP_DP = 56
     }
 }
