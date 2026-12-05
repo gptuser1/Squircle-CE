@@ -18,12 +18,17 @@ package com.blacksquircle.ui.feature.editor.ui.editor.view
 
 import android.content.Context
 import android.util.AttributeSet
+import android.view.MotionEvent
 import com.blacksquircle.ui.feature.editor.R
 import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.widget.component.EditorAutoCompletion
 import io.github.rosemoe.sora.widget.getComponent
 import io.github.rosemoe.sora.R as SoraR
 import io.github.rosemoe.sora.widget.CodeEditor as SoraEditor
+import kotlin.math.abs
+
+/** Direction reported by [CodeEditor] when a horizontal swipe starts at a scroll boundary. */
+enum class SwipeDirection { OPEN_DRAWER, NEXT_DOCUMENT }
 
 /**
  * Changes:
@@ -88,6 +93,56 @@ internal class CodeEditor @JvmOverloads constructor(
         }
     }
 
+    /**
+     * Horizontal swipe arbitration at the editor boundary.
+     *
+     * The editor consumes horizontal drags itself to scroll long code lines. We only observe
+     * (never consume) and report edge swipes so the host can open the drawer / switch document:
+     * - Swipe right starting in the gutter (line-number area): always open drawer.
+     * - Swipe right in content when scrolled fully left: open drawer.
+     * - Swipe left in content when scrolled fully right (no more code): switch document.
+     * Otherwise the gesture is left untouched for the editor's own horizontal scrolling.
+     */
+    var onEdgeSwipe: ((SwipeDirection) -> Unit)? = null
+
+    private var downX = 0f
+    private var downY = 0f
+    private var edgeArmed = false
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                edgeArmed = true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (edgeArmed) {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    val slop = SWIPE_SLOP_DP * dpUnit
+                    if (abs(dx) > abs(dy) && abs(dx) > slop) {
+                        val gutterWidth = measureLineNumber() + DIVIDER_MARGIN_LEFT * dpUnit
+                        val atLeftEdge = scroller.currX <= 0
+                        val atRightEdge = scroller.currX >= scrollMaxX
+                        when {
+                            dx > 0 && (downX <= gutterWidth || atLeftEdge) ->
+                                onEdgeSwipe?.invoke(SwipeDirection.OPEN_DRAWER)
+                            dx < 0 && atRightEdge ->
+                                onEdgeSwipe?.invoke(SwipeDirection.NEXT_DOCUMENT)
+                        }
+                        edgeArmed = false // report once per gesture
+                    } else if (abs(dy) > slop) {
+                        edgeArmed = false // vertical scroll, not an edge swipe
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> edgeArmed = false
+        }
+        // Observe only; never consume. The editor keeps handling the gesture for scrolling.
+        return super.dispatchTouchEvent(event)
+    }
+
     fun setShowInvisibleChars(whether: Boolean) {
         nonPrintablePaintingFlags = if (whether) {
             FLAG_DRAW_WHITESPACE_LEADING or
@@ -105,5 +160,6 @@ internal class CodeEditor @JvmOverloads constructor(
         private const val DIVIDER_MARGIN_LEFT = 2
         private const val DIVIDER_MARGIN_RIGHT = 4
         private const val CURSOR_WIDTH = 2
+        private const val SWIPE_SLOP_DP = 16
     }
 }

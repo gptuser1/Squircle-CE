@@ -66,6 +66,7 @@ import com.blacksquircle.ui.feature.editor.ui.editor.compose.EditorToolbar
 import com.blacksquircle.ui.feature.editor.ui.editor.compose.ErrorStatus
 import com.blacksquircle.ui.feature.editor.ui.editor.compose.ExtendedKeyboard
 import com.blacksquircle.ui.feature.editor.ui.editor.compose.SearchPanel
+import com.blacksquircle.ui.feature.editor.ui.editor.view.SwipeDirection
 import com.blacksquircle.ui.feature.editor.ui.editor.model.DocumentState
 import com.blacksquircle.ui.feature.editor.ui.editor.model.EditorController
 import com.blacksquircle.ui.feature.editor.ui.editor.model.ErrorAction
@@ -149,6 +150,24 @@ internal fun EditorScreen(
         onCheckoutClicked = viewModel::onCheckoutClicked,
         onSettingsClicked = viewModel::onSettingsClicked,
         onDocumentClicked = viewModel::onDocumentClicked,
+        onEdgeSwipe = { direction ->
+            when (direction) {
+                SwipeDirection.OPEN_DRAWER -> scope.launch {
+                    if (drawerState.isOpen) {
+                        drawerState.close()
+                    } else {
+                        drawerState.open()
+                    }
+                }
+                SwipeDirection.NEXT_DOCUMENT -> {
+                    val docs = viewState.documents
+                    val next = viewState.selectedDocument + 1
+                    if (next in docs.indices) {
+                        viewModel.onDocumentClicked(docs[next].document)
+                    }
+                }
+            }
+        },
         onDocumentMoved = viewModel::onDocumentMoved,
         onCloseClicked = viewModel::onCloseClicked,
         onCloseOthersClicked = viewModel::onCloseOthersClicked,
@@ -307,6 +326,7 @@ private fun EditorScreen(
     onErrorActionClicked: (ErrorAction) -> Unit = {},
     onExtraKeyClicked: (Char) -> Unit = {},
     onExtraOptionsClicked: () -> Unit = {},
+    onEdgeSwipe: (SwipeDirection) -> Unit = {},
 ) {
     ScaffoldSuite(
         topBar = {
@@ -355,7 +375,11 @@ private fun EditorScreen(
             }
         },
         drawerState = drawerState,
-        drawerGesturesEnabled = drawerState.isOpen,
+        // When the editor is visible it owns horizontal swipes for scrolling and reports
+        // edge swipes via onEdgeSwipe. Allow the drawer's own gesture only when there is
+        // no editor content to scroll.
+        drawerGesturesEnabled = drawerState.isOpen ||
+            viewState.isEmpty || viewState.isError || viewState.isLoading,
         drawerContent = {
             if (LocalInspectionMode.current) {
                 return@ScaffoldSuite
@@ -415,6 +439,7 @@ private fun EditorScreen(
                         controller = editorController,
                         onContentChanged = onContentChanged,
                         onShortcutPressed = onShortcutPressed,
+                        onEdgeSwipe = onEdgeSwipe,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

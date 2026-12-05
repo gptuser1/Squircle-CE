@@ -20,6 +20,7 @@ import android.view.KeyEvent
 import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +30,7 @@ import com.blacksquircle.ui.feature.editor.ui.editor.model.EditorController
 import com.blacksquircle.ui.feature.editor.ui.editor.model.EditorSettings
 import com.blacksquircle.ui.feature.editor.ui.editor.view.CodeEditor
 import com.blacksquircle.ui.feature.editor.ui.editor.view.SquircleScheme
+import com.blacksquircle.ui.feature.editor.ui.editor.view.SwipeDirection
 import com.blacksquircle.ui.feature.editor.ui.editor.view.createFromRegistry
 import com.blacksquircle.ui.feature.editor.ui.editor.view.deleteLine
 import com.blacksquircle.ui.feature.editor.ui.editor.view.endOfLine
@@ -53,8 +55,12 @@ internal fun CodeEditor(
     modifier: Modifier = Modifier,
     onContentChanged: () -> Unit = {},
     onShortcutPressed: (Boolean, Boolean, Boolean, Int) -> Unit = { _, _, _, _ -> },
+    onEdgeSwipe: (SwipeDirection) -> Unit = {},
 ) {
     val context = LocalContext.current
+    // Keep the callback fresh across recompositions without recreating the native view.
+    val edgeSwipeCallback = remember { mutableStateOf(onEdgeSwipe) }
+    edgeSwipeCallback.value = onEdgeSwipe
     val view = remember {
         CodeEditor(context).apply {
             layoutParams = ViewGroup.LayoutParams(
@@ -78,6 +84,7 @@ internal fun CodeEditor(
                 }
             }
             colorScheme = SquircleScheme.create()
+            this.onEdgeSwipe = { direction -> edgeSwipeCallback.value(direction) }
         }
     }
     AndroidView(
