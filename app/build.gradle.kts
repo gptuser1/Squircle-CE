@@ -30,8 +30,9 @@ android {
     defaultConfig {
         // Forked build: distinct applicationId so it can coexist with the official app
         applicationId = "com.blacksquircle.ui.forkbyfox"
-        versionCode = 10030
-        versionName = "2025.1.3-v1.1"
+        // CI (foxbuild) injects the version via env; keep literal defaults for local builds.
+        versionCode = (System.getenv("VERSION_CODE") ?: "10030").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "2025.1.3-v1.1"
     }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
