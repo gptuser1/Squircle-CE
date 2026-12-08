@@ -106,6 +106,9 @@ internal class CodeEditor @JvmOverloads constructor(
      * - Swipe right in content when scrolled fully left: previous node.
      * - Swipe left in content when scrolled fully right: next node.
      * Otherwise the gesture is left untouched for the editor's own horizontal scrolling.
+     *
+     * Dragging a selection handle or scrollbar is an editor gesture, not an edge swipe, so
+     * those drags are excluded before any edge detection runs.
      */
     var onEdgeSwipe: ((SwipeDirection) -> Unit)? = null
 
@@ -121,6 +124,11 @@ internal class CodeEditor @JvmOverloads constructor(
                 edgeArmed = true
             }
             MotionEvent.ACTION_MOVE -> {
+                // A held selection handle or scrollbar means the editor owns this gesture,
+                // for example extending a selection by dragging the right handle.
+                if (getEventHandler().handlingMotions()) {
+                    edgeArmed = false
+                }
                 if (edgeArmed) {
                     val dx = event.x - downX
                     val dy = event.y - downY
