@@ -103,8 +103,9 @@ internal class CodeEditor @JvmOverloads constructor(
      * The editor consumes horizontal drags itself to scroll long code lines. We only observe
      * (never consume) and report edge swipes:
      * - Swipe right starting in the gutter: previous node (drawer when no earlier file).
-     * - Swipe right in content when scrolled fully left: previous node.
      * - Swipe left in content when scrolled fully right: next node.
+     * A right swipe that does not start in the gutter is left to the editor, so it never
+     * opens the drawer by accident from the middle of the content.
      * Otherwise the gesture is left untouched for the editor's own horizontal scrolling.
      *
      * Dragging a selection handle or scrollbar is an editor gesture, not an edge swipe, so
@@ -134,11 +135,10 @@ internal class CodeEditor @JvmOverloads constructor(
                     val dy = event.y - downY
                     val slop = SWIPE_SLOP_DP * dpUnit
                     if (abs(dx) > abs(dy) && abs(dx) > slop) {
-                        val gutterWidth = measureLineNumber() + DIVIDER_MARGIN_LEFT * dpUnit
-                        val atLeftEdge = scroller.currX <= 0
                         val atRightEdge = scroller.currX >= scrollMaxX
                         when {
-                            dx > 0 && (downX <= gutterWidth || atLeftEdge) ->
+                            // A right swipe must start within the leftmost 1/6 of the viewport.
+                            dx > 0 && downX <= width.toFloat() / EDGE_SWIPE_WIDTH_DIVISOR ->
                                 onEdgeSwipe?.invoke(SwipeDirection.PREV_DOCUMENT)
                             dx < 0 && atRightEdge ->
                                 onEdgeSwipe?.invoke(SwipeDirection.NEXT_DOCUMENT)
@@ -173,5 +173,8 @@ internal class CodeEditor @JvmOverloads constructor(
         private const val DIVIDER_MARGIN_RIGHT = 4
         private const val CURSOR_WIDTH = 2
         private const val SWIPE_SLOP_DP = 56
+
+        /** A right swipe must start within 1/N of the viewport width, measured from the left. */
+        private const val EDGE_SWIPE_WIDTH_DIVISOR = 6
     }
 }
